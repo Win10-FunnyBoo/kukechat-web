@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>KukeChat 网页版</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <!-- ============ 启动 / 配置 / 登录 ============ -->
+    <section id="auth-screen" class="auth-screen">
+      <div class="auth-card">
+        <div class="auth-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          </span>
+          <div>
+            <h1>KukeChat <span class="brand-tag">网页版</span></h1>
+            <p>长在创作社区里的聊天客户端</p>
+          </div>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="鉴权方式">
+          <button type="button" class="auth-tab active" data-auth-tab="user" role="tab">用户账号</button>
+          <button type="button" class="auth-tab" data-auth-tab="bot" role="tab">机器人 Key</button>
+        </div>
+
+        <!-- 公共：接口地址 + 代理 -->
+        <div class="field">
+          <label for="auth-api-base">后端 API 地址</label>
+          <input id="auth-api-base" data-config="apiBase" type="text" placeholder="https://chat.example.com" autocomplete="off" spellcheck="false" />
+          <p class="hint">不带 <code>/api/v1</code> 和结尾斜杠；可省略 <code>https://</code>，会自动补全。地址只保存在本机浏览器。</p>
+        </div>
+
+        <div class="field">
+          <label for="auth-proxy">跨域代理（CORS）</label>
+          <select id="auth-proxy" data-config="proxy">
+            <option value="worker">同源 Worker 代理（自动用当前域名 /proxy）</option>
+            <option value="direct">直连（官方后端允许 localhost）</option>
+            <option value="corsproxy">corsproxy.io（需 API Key）</option>
+            <option value="corsproxydev">api.corsproxy.dev（需 API Key）</option>
+            <option value="codetabs">api.codetabs.com（常不可用）</option>
+            <option value="allorigins">AllOrigins（仅公开 GET，不能登录/发消息）</option>
+            <option value="custom">自定义代理模板</option>
+          </select>
+          <p class="hint" id="proxy-hint">登录和发消息需要代理能转发 POST 与自定义请求头；AllOrigins 只能读公开数据。</p>
+          <p class="notice" id="localhost-notice">官方后端已允许 <code>localhost</code> 来源直连：用本地静态服务器打开本页（例如 <code>python3 -m http.server 8000</code>）并选「直连」，通常比公共代理更稳定。直接双击 <code>file://</code> 打开不属于 localhost，会被 CORS 拦截。</p>
+        </div>
+
+        <div class="field" id="proxy-key-field" hidden>
+          <label for="auth-proxy-key">代理 API Key</label>
+          <input id="auth-proxy-key" data-config="proxyKey" type="password" placeholder="在代理服务商控制台免费申请" autocomplete="off" spellcheck="false" />
+          <p class="hint">corsproxy.io / corsproxy.dev 现在所有请求（包括 OPTIONS 预检）都需要 Key，否则返回 401。</p>
+        </div>
+
+        <div class="field" id="proxy-template-field" hidden>
+          <label for="auth-proxy-template">自定义代理模板</label>
+          <input id="auth-proxy-template" data-config="proxyTemplate" type="text" placeholder="https://your-proxy.example/?url={encoded}" autocomplete="off" spellcheck="false" />
+          <p class="hint"><code>{encoded}</code> 会替换成编码后的目标地址，<code>{url}</code> 替换成原始地址。</p>
+        </div>
+
+        <!-- 用户账号登录 -->
+        <form id="user-login-form" class="auth-form" autocomplete="on">
+          <div class="field">
+            <label for="auth-username">用户名 / 邮箱</label>
+            <input id="auth-username" data-config="username" type="text" autocomplete="username" />
+          </div>
+          <div class="field">
+            <label for="auth-password">密码</label>
+            <input id="auth-password" type="password" autocomplete="current-password" />
+          </div>
+        </form>
+
+        <!-- 机器人 Key -->
+        <form id="bot-login-form" class="auth-form" hidden>
+          <div class="field">
+            <label for="auth-token">Bot Key</label>
+            <input id="auth-token" data-config="token" type="password" placeholder="Bot <你的 Key>" autocomplete="off" spellcheck="false" />
+            <p class="hint">Key 只存在本机浏览器，不要泄露到公开页面。</p>
+          </div>
+        </form>
+
+        <details class="advanced" id="auth-advanced">
+          <summary>高级设置</summary>
+          <div class="field">
+            <label for="auth-theme">主题</label>
+            <select id="auth-theme" data-config="theme">
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+              <option value="graphite">黑白灰（Scratch 风格）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="auth-avatar-shape">头像形状</label>
+            <select id="auth-avatar-shape" data-config="avatarShape">
+              <option value="square">方形（圆角）</option>
+              <option value="circle">圆形</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="auth-polling">新消息轮询间隔（毫秒）</label>
+            <input id="auth-polling" data-config="pollingMs" type="number" min="1500" max="60000" step="500" />
+          </div>
+          <label class="checkbox-field">
+            <input id="auth-send-proof" data-config="sendProof" type="checkbox" />
+            <span>发送客户端证明头（与官方客户端一致；某些代理会剥离自定义头，可关闭）</span>
+          </label>
+        </details>
+
+        <p id="auth-error" class="auth-error" role="alert" hidden></p>
+
+        <div class="auth-actions">
+          <button type="button" id="test-connection" class="btn btn-secondary">测试连接</button>
+          <button type="button" id="auth-submit" class="btn btn-primary">进入 KukeChat</button>
+        </div>
+        <p class="auth-foot">纯静态网页版 · 无需构建 · 不硬编码任何服务器地址</p>
+      </div>
+    </section>
+
+    <!-- ============ 主界面 ============ -->
+    <section id="main-screen" class="main-screen" hidden>
+      <header class="app-titlebar">
+        <div class="titlebar-brand">
+          <span class="brand-mark brand-mark-sm" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          </span>
+          <strong>KukeChat</strong>
+          <span class="titlebar-tag">网页版</span>
+        </div>
+      </header>
+      <div class="app-body">
+      <nav class="nav-rail" aria-label="主导航">
+        <button type="button" class="nav-item nav-me" id="nav-me" title="账号信息">
+          <span id="nav-me-avatar" class="avatar avatar-sm">?</span>
+        </button>
+        <button type="button" class="nav-item active" data-nav="chat" title="聊天">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        </button>
+        <div class="nav-spacer"></div>
+        <button type="button" class="nav-item" data-nav="settings" title="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button type="button" class="nav-item" data-nav="help" title="帮助">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        </button>
+      </nav>
+
+      <div id="user-popover" class="user-popover" hidden>
+        <div class="user-popover-head">
+          <span id="user-popover-avatar" class="avatar">?</span>
+          <div class="user-popover-info">
+            <div id="user-popover-name" class="user-popover-name">未登录</div>
+            <div id="user-popover-role" class="user-popover-role">用户账号</div>
+            <div id="user-popover-handle" class="user-popover-handle"></div>
+          </div>
+        </div>
+        <button type="button" id="logout-btn" class="user-popover-logout">切换账号</button>
+      </div>
+
+      <aside class="conversation-pane">
+        <header class="conv-header">
+          <div class="conv-title-row">
+            <strong>会话</strong>
+            <button type="button" id="refresh-conversations" class="icon-btn" title="刷新会话">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+          </div>
+          <input id="conv-search" class="conv-search" type="search" placeholder="搜索会话…" autocomplete="off" />
+        </header>
+        <div id="conversation-list" class="conv-list"></div>
+        <div id="conv-empty" class="empty-state" hidden>暂无会话</div>
+      </aside>
+
+      <main class="chat-pane">
+        <header class="chat-header">
+          <div class="chat-heading">
+            <span id="chat-avatar" class="avatar">?</span>
+            <div>
+              <div id="chat-title" class="chat-title">选择一个会话</div>
+              <div id="chat-subtitle" class="chat-subtitle"></div>
+            </div>
+          </div>
+        </header>
+
+        <div id="messages" class="messages">
+          <div id="messages-inner" class="messages-inner"></div>
+        </div>
+
+        <div id="mention-picker" class="mention-picker" hidden></div>
+
+        <footer class="composer" id="composer">
+          <div id="quote-bar" class="quote-bar" hidden>
+            <div class="quote-bar-main">
+              <span id="quote-bar-name" class="quote-bar-name"></span>
+              <span id="quote-bar-preview" class="quote-bar-preview"></span>
+            </div>
+            <button type="button" id="quote-cancel" class="icon-btn" title="取消引用">×</button>
+          </div>
+          <div class="composer-toolbar">
+            <button type="button" id="mention-btn" class="icon-btn mention-btn" title="@ 成员">@</button>
+            <button type="button" id="sticker-btn" class="icon-btn" title="表情包">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            </button>
+            <button type="button" id="emoji-btn" class="icon-btn" title="表情">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            </button>
+            <button type="button" id="image-btn" class="icon-btn" title="发送图片（需后端支持上传）">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            </button>
+            <button type="button" id="poll-btn" class="icon-btn" title="发起投票">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="4" y2="10"/><line x1="10" y1="20" x2="10" y2="4"/><line x1="16" y1="20" x2="16" y2="13"/><line x1="2" y1="20" x2="22" y2="20"/></svg>
+            </button>
+            <input id="image-input" type="file" accept="image/*" hidden />
+            <span class="composer-hint">Enter 发送 · Shift+Enter 换行</span>
+          </div>
+          <textarea id="message-input" class="message-input" rows="1" placeholder="输入消息…" disabled></textarea>
+          <div class="composer-bottom">
+            <button type="button" id="send-btn" class="btn btn-primary btn-sm" disabled>发送</button>
+          </div>
+        </footer>
+      </main>
+
+      <!-- 设置页面 -->
+      <section id="settings-page" class="page-view" hidden>
+        <header class="page-header"><strong>设置</strong></header>
+        <div class="page-body">
+          <div class="field">
+            <label for="set-api-base">后端 API 地址</label>
+            <input id="set-api-base" data-config="apiBase" type="text" placeholder="https://chat.example.com" spellcheck="false" />
+          </div>
+          <div class="field">
+            <label for="set-proxy">跨域代理</label>
+            <select id="set-proxy" data-config="proxy">
+              <option value="worker">同源 Worker 代理（当前域名）</option>
+              <option value="direct">直连</option>
+              <option value="corsproxy">corsproxy.io（需 Key）</option>
+              <option value="corsproxydev">api.corsproxy.dev（需 Key）</option>
+              <option value="codetabs">api.codetabs.com</option>
+              <option value="allorigins">AllOrigins（仅公开 GET）</option>
+              <option value="custom">自定义模板</option>
+            </select>
+            <p class="hint">官方后端允许 localhost 直连；用本地服务器打开本页并选「直连」最稳定。</p>
+          </div>
+          <div class="field" id="set-proxy-key-field" hidden>
+            <label for="set-proxy-key">代理 API Key</label>
+            <input id="set-proxy-key" data-config="proxyKey" type="password" placeholder="代理服务商控制台申请" spellcheck="false" />
+          </div>
+          <div class="field" id="set-proxy-template-field" hidden>
+            <label for="set-proxy-template">自定义代理模板</label>
+            <input id="set-proxy-template" data-config="proxyTemplate" type="text" placeholder="https://proxy.example/?url={encoded}" spellcheck="false" />
+          </div>
+          <div class="field">
+            <label for="set-theme">主题</label>
+            <select id="set-theme" data-config="theme">
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+              <option value="graphite">黑白灰</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="set-avatar-shape">头像形状</label>
+            <select id="set-avatar-shape" data-config="avatarShape">
+              <option value="square">方形（圆角）</option>
+              <option value="circle">圆形</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="set-polling">轮询间隔（毫秒）</label>
+            <input id="set-polling" data-config="pollingMs" type="number" min="1500" max="60000" step="500" />
+          </div>
+          <label class="checkbox-field">
+            <input id="set-send-proof" data-config="sendProof" type="checkbox" />
+            <span>发送客户端证明头</span>
+          </label>
+          <p class="hint">修改连接配置后需要重新进入（切换账号）才会应用到已建立的连接。</p>
+          <button type="button" id="set-reenter" class="btn btn-secondary">保存并重新进入</button>
+        </div>
+      </section>
+
+      <!-- 帮助页面 -->
+      <section id="help-page" class="page-view" hidden>
+        <header class="page-header"><strong>帮助</strong></header>
+        <div class="page-body help-body">
+          <h3>这是什么</h3>
+          <p>KukeChat 的纯静态网页版：三个文件、无需构建、无外部依赖，直接用浏览器打开即可。界面风格参考官方社区扩展。</p>
+          <h3>怎么连后端</h3>
+          <p>启动页的后端 API 地址已默认填为官方 <code>https://chat-api.kuke.ink</code>（不带 <code>/api/v1</code>），按需改用自建后端；代理选「同源 Worker」或「直连」，然后用用户账号或机器人 Key 登录。</p>
+          <h3>代理怎么选</h3>
+          <ul>
+            <li><b>同源 Worker 代理（推荐，部署后自动选中）</b>：本页部署在 Cloudflare Worker 上时，自动使用当前域名的 <code>/proxy</code> 端点转发 API，无需填任何地址或 Key。本地 <code>wrangler dev</code> 同样可用。</li>
+            <li><b>直连</b>：官方后端允许 <code>localhost</code> 和 <code>127.0.0.1</code> 来源。用 <code>python3 -m http.server 8000</code> 起静态服务，打开 <code>http://localhost:8000</code> 并选直连。注意：直接双击 <code>file://</code> 打开时来源是 <code>null</code>，会被拦截。</li>
+            <li><b>corsproxy.io / corsproxy.dev</b>：现在所有请求（含 OPTIONS 预检）都需要 API Key，请在配置里填 Key；免费额度可在其官网申请。</li>
+            <li><b>codetabs / AllOrigins</b>：codetabs 经常返回 521；AllOrigins 只支持公开 GET 且不转发鉴权头，不能登录或发消息。两者都不推荐。</li>
+            <li><b>自定义模板</b>：用 <code>{encoded}</code> 或 <code>{url}</code> 占位符适配你自己的代理（自建代理最可靠）。</li>
+          </ul>
+          <h3>预检失败 / Invalid client 怎么办</h3>
+          <p>控制台出现 <code>CORS Preflight Did Not Succeed</code> 通常是代理没返回正确的 <code>Access-Control-Allow-*</code> 头，或需要 Key；出现 <code>Invalid client</code> 是代理把 <code>X-Kuke-*</code> 客户端证明头剥掉了。遇到这两种情况，优先改用 localhost 直连。</p>
+          <h3>为什么没有实时推送</h3>
+          <p>WebSocket 无法通过普通 HTTP 代理，所以默认用轮询检测新消息。只有"直连"且后端允许跨域时才能用原生 WebSocket（当前版本以轮询为主）。</p>
+          <h3>安全说明</h3>
+          <p>Token / Bot Key 只存在本机 localStorage；消息文本按纯文本+安全 Markdown 渲染，不会执行 HTML。</p>
+        </div>
+      </section>
+      </div>
+    </section>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+    <div id="emoji-picker" class="emoji-picker" hidden>
+      <div id="picker-tabs" class="picker-tabs">
+        <button type="button" data-picker-tab="emoji" class="active">表情</button>
+        <button type="button" data-picker-tab="sticker">表情包</button>
+      </div>
+      <div id="picker-emoji-grid" class="picker-emoji-grid"></div>
+      <div id="picker-sticker-grid" class="picker-sticker-grid" hidden></div>
+      <input id="sticker-file-input" type="file" accept="image/*" hidden />
+    </div>
+
+    <div id="message-menu" class="message-menu" hidden></div>
+
+    <div id="poll-dialog" class="modal-backdrop" hidden>
+      <div class="modal poll-modal" role="dialog" aria-modal="true" aria-labelledby="poll-dialog-title">
+        <header class="modal-head">
+          <strong id="poll-dialog-title">发起投票</strong>
+          <button type="button" id="poll-dialog-close" class="icon-btn" title="关闭">×</button>
+        </header>
+        <div class="modal-body">
+          <div class="field">
+            <label for="poll-title-input">标题 <span id="poll-title-count" class="field-count">0/80</span></label>
+            <input id="poll-title-input" type="text" maxlength="80" placeholder="想问大家什么？" />
+          </div>
+          <div class="field">
+            <label>选项 <span id="poll-options-count" class="field-count">2/10</span></label>
+            <div id="poll-options-list" class="poll-options-edit"></div>
+            <button type="button" id="poll-add-option" class="btn btn-secondary btn-sm">添加选项</button>
+          </div>
+          <div class="field">
+            <label for="poll-mode">投票方式</label>
+            <select id="poll-mode">
+              <option value="single">单选</option>
+              <option value="multiple">多选</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="poll-deadline">截止时间</label>
+            <select id="poll-deadline">
+              <option value="0">不限</option>
+              <option value="1">1 小时</option>
+              <option value="24">1 天</option>
+              <option value="72">3 天</option>
+              <option value="168">7 天</option>
+            </select>
+          </div>
+          <label class="checkbox-field">
+            <input id="poll-anonymous" type="checkbox" />
+            <span>匿名投票（开启后任何人都看不到谁投了哪一项）</span>
+          </label>
+          <p id="poll-dialog-error" class="form-error" role="alert" hidden></p>
+        </div>
+        <footer class="modal-foot">
+          <button type="button" id="poll-dialog-cancel" class="btn btn-secondary btn-sm">取消</button>
+          <button type="button" id="poll-dialog-submit" class="btn btn-primary btn-sm">发起投票</button>
+        </footer>
+      </div>
+    </div>
+
+    <div id="poll-voters-dialog" class="modal-backdrop" hidden>
+      <div class="modal voters-modal" role="dialog" aria-modal="true" aria-labelledby="poll-voters-title">
+        <header class="modal-head">
+          <strong id="poll-voters-title">投票人</strong>
+          <button type="button" id="poll-voters-close" class="icon-btn" title="关闭">×</button>
+        </header>
+        <div class="modal-body">
+          <p id="poll-voters-total" class="hint"></p>
+          <div id="poll-voters-list" class="voters-list"></div>
+          <p id="poll-voters-empty" class="hint" hidden>还没有人投这一项</p>
+          <button type="button" id="poll-voters-more" class="btn btn-secondary btn-sm" hidden>加载更多</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
